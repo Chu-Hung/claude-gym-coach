@@ -77,7 +77,8 @@ plan, before any other observation. Offer the athlete a choice of three:
 - **Move it** — the old plan becomes today's plan: rename the file to
   today's date and update its `date` frontmatter field to match. Once
   moved, treat it exactly like an existing file for the target date
-  (step 5) — if a separate file for that date also already exists, that
+  (step 5); a plan JSON for the old date (gym-watch) is left as it is —
+  step 8a offers the new date's plan to the watch — if a separate file for that date also already exists, that
   collision gets resolved the same way step 5 resolves any other.
 Wait for the athlete's choice before generating a new plan. If they were
 already asking to plan a *different* date than the stale file's, still
@@ -287,6 +288,16 @@ name, the session, and the date (step 2). Include:
 - If this is the test week, repeat the spotter/warm-up-ramp reminder in
   your own reply too, not only inside the file.
 
+## 8a. Offer it to the watch
+
+Only for an athlete whose `.coach.json` entry has `"gym_watch": true`.
+After the plan is shown, ask once with AskUserQuestion whether to send it
+to the watch, naming the date and session. Yes — follow
+`${CLAUDE_PLUGIN_ROOT}/skills/watch/SKILL.md` section 2 (push) for this
+athlete and date; that yes is the confirmation section 2.3 asks for. No —
+leave it; `/coach:watch push <date>` sends it later. A plan that wasn't
+written (step 5 cancel, the planner unreachable) is never offered.
+
 ## 9. In-gym questions
 
 Once a plan exists, the athlete may come back mid-session: "the bench is
@@ -303,6 +314,8 @@ from their plates, the same check as step 8. If it will help their later
 `/coach:log` match what's actually on paper, update the `## Plan` section
 of that day's log file to reflect the substitution — this is a same-day
 lookup, not a program change, so it does not need a `Changelog` entry.
+If that plan is already on the watch (`athletes/<id>/watch/plans/<date>.json`
+exists), offer to send the changed plan, as in step 8a.
 
 ## Rules that apply throughout
 

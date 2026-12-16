@@ -149,6 +149,21 @@ export function parseTargetRate(text) {
   return null;
 }
 
+// A day's log is YYYY-MM-DD.md; a second or third session on the same day
+// (gym-watch, two workouts in one day) is YYYY-MM-DD-2.md, -3.md, with the
+// same `date` in its frontmatter. Each file is one session in history,
+// records and attendance.
+export const LOG_FILE_RE = /^(\d{4}-\d{2}-\d{2})(?:-([2-9]|[1-9]\d+))?\.md$/;
+
+// Date, then session number — a plain string sort puts "2026-12-14-2.md"
+// before "2026-12-14.md", because "-" sorts before ".".
+export function compareLogFiles(a, b) {
+  const ma = LOG_FILE_RE.exec(a);
+  const mb = LOG_FILE_RE.exec(b);
+  if (ma[1] !== mb[1]) return ma[1] < mb[1] ? -1 : 1;
+  return Number(ma[2] ?? 1) - Number(mb[2] ?? 1);
+}
+
 export function loadAthlete(dir, id, config) {
   const meta = config.athletes[id] ?? {};
   const logDir = join(dir, 'athletes', id, 'log');
@@ -156,7 +171,7 @@ export function loadAthlete(dir, id, config) {
   const warnings = [];
 
   if (existsSync(logDir)) {
-    const files = readdirSync(logDir).filter((f) => /^\d{4}-\d{2}-\d{2}\.md$/.test(f)).sort();
+    const files = readdirSync(logDir).filter((f) => LOG_FILE_RE.test(f)).sort(compareLogFiles);
     for (const file of files) {
       const day = parseLogFile(readFileSync(join(logDir, file), 'utf8'), file);
       // A broken frontmatter or date loses the day; an unreadable line only
@@ -286,7 +301,7 @@ export function phaseRange(dir, id, from, to) {
 // disk; a round trip through the same UTC formatting `dayBefore` and
 // `formatPhaseRow` use catches both that silent rollover and the outright
 // unparseable case (Date leaves `getTime()` as NaN).
-function isRealDate(dateStr) {
+export function isRealDate(dateStr) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return false;
   const d = new Date(`${dateStr}T00:00:00Z`);
   if (Number.isNaN(d.getTime())) return false;

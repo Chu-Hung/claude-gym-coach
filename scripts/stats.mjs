@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { isoWeek } from './lib/calc.mjs';
 import { loadConfig, loadDb, resolveAthlete, CoachError } from './lib/data.mjs';
 import { brief, recent, exercises, report, validate, phase, phaseSet, bodyweight, catalog, exportRows, exerciseAdd, exerciseAlias, loadFor, warmupFor } from './lib/commands.mjs';
+import { watchImport, watchCheckPlan } from './lib/watch.mjs';
 import { formatBrief, formatRecent, formatExercises, formatReport, formatValidate, formatPhase, formatPhaseSet, formatBodyweight, formatCatalog, formatCsv, formatExerciseChange, formatLoad, formatWarmup } from './lib/format.mjs';
 
 function parseArgs(argv) {
@@ -84,6 +85,8 @@ const USAGE = {
   'exercise alias': ['<name>', 'Teach an existing exercise another name', ['--aliases a,b', '--stdin (JSON: name, aliases)', '--dir path']],
   load: ['<target>', 'The nearest load the gym can build, with plates per side', ['--dumbbell', '--athlete id', '--dir path']],
   warmup: ['<working weight>', 'A warm-up ramp to a working weight, each step buildable', ['--athlete id', '--dir path']],
+  'watch import': ['<result.json>', 'gym-watch: which log file a watch result goes into (always JSON)', ['--athlete id', '--dir path']],
+  'watch check': ['<plan.json>', 'gym-watch: check a plan JSON against exercises.md and its log (always JSON)', ['--athlete id', '--dir path']],
   export: ['<sets|sessions|cardio>', 'Your data as CSV for a spreadsheet (or --json)', ['--athlete id', '--dir path', '--since 4w|2m|YYYY-MM-DD (default: everything)']],
 };
 
@@ -223,6 +226,24 @@ function main() {
     const result = warmupFor(flags.dir, config, id, rest[0]);
     process.stdout.write((flags.json ? JSON.stringify(result, null, 2) : formatWarmup(result)) + '\n');
     return 0;
+  }
+
+  // gym-watch. The answer is read by the watch skill, not by a person, so
+  // it is JSON whether or not --json was given.
+  if (command === 'watch') {
+    const [action, file] = rest;
+    if (!file) throw new CoachError('watch needs import <result.json> or check <plan.json>');
+    if (action === 'import') {
+      const result = watchImport(flags.dir, config, id, file);
+      process.stdout.write(JSON.stringify(result, null, 2) + '\n');
+      return result.action === 'invalid' || result.action === 'conflict' ? 1 : 0;
+    }
+    if (action === 'check') {
+      const result = watchCheckPlan(flags.dir, config, id, file);
+      process.stdout.write(JSON.stringify(result, null, 2) + '\n');
+      return result.ok ? 0 : 1;
+    }
+    throw new CoachError('watch needs import <result.json> or check <plan.json>');
   }
 
   // Warnings go to stderr: stdout is a table a spreadsheet opens as is.

@@ -1,7 +1,9 @@
 # Profile
 
 ## About
-<!-- age, sex as it matters to programming, bodyweight — any may be declined -->
+<!-- age, sex as it matters to programming, bodyweight — any may be declined;
+     with gym-watch, also the year of birth and height: the watch's calorie
+     estimate needs an exact age -->
 
 ## Health screen
 <!-- the seven PAR-Q+ answers from init (knowledge/safety.md §8), and
