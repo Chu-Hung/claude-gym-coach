@@ -325,20 +325,35 @@ remote.
 [gym-watch](https://github.com/Chu-Hung/gym-watch) runs the planned
 session on a Huawei watch — sets, reps, RPE, rest timer, heart rate,
 a calorie estimate — and posts what was done to a small server of its own.
-`/coach:watch` is the coach's side, through that server's `gw` client:
+`/coach:watch` is the coach's side. It reaches the server through the
+plugin's MCP server `gym-watch` (`.mcp.json`), with four tools:
+`plan_push`, `plan_show`, `results_pull`, `results_ack`.
 
 - `/coach:plan` asks, once the plan is shown, whether to send it to the
   watch; `/coach:watch push` writes `athletes/<id>/watch/plans/<date>.json`
   from the plan and pushes it.
 - `/coach:watch sync` turns each session the watch posted into a log file,
-  checked like a dictated one, then acknowledges it. Run it on a schedule
+  checked like a dictated one, then acknowledges it. Each result is saved
+  to a scratch file first and checked against the server's sha256, so a
+  copy that went wrong through the model never reaches the log. Run it on a schedule
   (for example 23:30, and 09:30 the next morning to catch a missed run).
   The log file is picked by rule in `stats.mjs watch import`: a log
   written by hand is never overwritten, and a second session on the same
   day goes into `YYYY-MM-DD-2.md`.
 
-It is off until an athlete's entry in `.coach.json` has `"gym_watch": true`
-and `gw` is installed and configured (`GW_API`, `GW_ADMIN_KEY`).
+It is off until an athlete's entry in `.coach.json` has `"gym_watch": true`.
+Claude Code connects to the server with two environment variables where it
+runs (shell profile, `env` in `~/.claude/settings.json`, or a cloud
+environment's variables) — never in the plugin or the data folder:
+
+```
+GYM_WATCH_URL=https://gym-watch.example.dev   # with the server's base path, if any
+GYM_WATCH_ADMIN_KEY=<the server's admin key>
+```
+
+`/mcp` shows whether `gym-watch` is connected. Without the variables the
+`gym-watch` server simply fails to connect; the rest of the coach works as
+before.
 
 ## How it works
 

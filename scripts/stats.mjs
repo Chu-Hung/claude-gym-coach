@@ -9,7 +9,7 @@ import { formatBrief, formatRecent, formatExercises, formatReport, formatValidat
 
 function parseArgs(argv) {
   const positional = [];
-  const flags = { dir: process.cwd(), json: false, n: null, since: null, athlete: null, at: null, from: null, rate: null, help: false, equipment: null, main: false, lang: 'en', aliases: [], muscles: [], stdin: false, dumbbell: false };
+  const flags = { dir: process.cwd(), json: false, n: null, since: null, athlete: null, at: null, from: null, rate: null, help: false, equipment: null, main: false, lang: 'en', aliases: [], muscles: [], stdin: false, dumbbell: false, sha256: null };
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -36,6 +36,7 @@ function parseArgs(argv) {
     else if (arg === '--stdin') flags.stdin = true;
     else if (arg === '--dumbbell') flags.dumbbell = true;
     else if (arg === '--lang') flags.lang = value();
+    else if (arg === '--sha256') flags.sha256 = value();
     else if (arg === '--help' || arg === '-h') flags.help = true;
     else if (arg.startsWith('--')) throw new CoachError(`unknown flag ${arg}`);
     else positional.push(arg);
@@ -85,7 +86,7 @@ const USAGE = {
   'exercise alias': ['<name>', 'Teach an existing exercise another name', ['--aliases a,b', '--stdin (JSON: name, aliases)', '--dir path']],
   load: ['<target>', 'The nearest load the gym can build, with plates per side', ['--dumbbell', '--athlete id', '--dir path']],
   warmup: ['<working weight>', 'A warm-up ramp to a working weight, each step buildable', ['--athlete id', '--dir path']],
-  'watch import': ['<result.json>', 'gym-watch: which log file a watch result goes into (always JSON)', ['--athlete id', '--dir path']],
+  'watch import': ['<result.json>', 'gym-watch: which log file a watch result goes into (always JSON)', ['--sha256 hex (required: the server\'s results_pull sha256)', '--athlete id', '--dir path']],
   'watch check': ['<plan.json>', 'gym-watch: check a plan JSON against exercises.md and its log (always JSON)', ['--athlete id', '--dir path']],
   export: ['<sets|sessions|cardio>', 'Your data as CSV for a spreadsheet (or --json)', ['--athlete id', '--dir path', '--since 4w|2m|YYYY-MM-DD (default: everything)']],
 };
@@ -234,9 +235,10 @@ function main() {
     const [action, file] = rest;
     if (!file) throw new CoachError('watch needs import <result.json> or check <plan.json>');
     if (action === 'import') {
-      const result = watchImport(flags.dir, config, id, file);
+      if (!flags.sha256) throw new CoachError('watch import needs --sha256 <hex>, the sha256 results_pull gave for this result');
+      const result = watchImport(flags.dir, config, id, file, { sha256: flags.sha256 });
       process.stdout.write(JSON.stringify(result, null, 2) + '\n');
-      return result.action === 'invalid' || result.action === 'conflict' ? 1 : 0;
+      return result.action === 'write' || result.action === 'ack-only' ? 0 : 1;
     }
     if (action === 'check') {
       const result = watchCheckPlan(flags.dir, config, id, file);

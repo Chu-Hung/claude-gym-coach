@@ -1,17 +1,20 @@
 // gym-watch: the watch app runs the planned session on the wrist and posts
-// a result (gym-watch/result@1); `gw` moves plans and results between this
-// folder and the gym-watch server. This module holds the two decisions a
+// a result (gym-watch/result@1); the gym-watch server's MCP tools move plans
+// and results between this folder and the server. This module holds the two decisions a
 // script must make rather than the model, because each is a rule, not a
 // judgement:
 //
-// - watchImport: which log file a result goes into, whether it was already
+// - watchImport: whether the saved copy of a result is the server's to the
+//   byte (sha256), which log file it goes into, whether it was already
 //   imported, and whether an older plan it replaced must be closed. The
 //   skill writes the file from this decision in the athlete's language.
 // - watchCheckPlan: whether a plan JSON names exercises exactly as this
-//   folder's exercises.md does and matches its log file, before `gw plan
-//   push` checks the schema itself.
+//   folder's exercises.md does and matches its log file, before the server's
+//   plan_push checks the schema itself.
 
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { loadDb, CoachError, LOG_FILE_RE, compareLogFiles, isRealDate } from './data.mjs';
 import { parseLogFile } from './parse-log.mjs';
@@ -26,6 +29,29 @@ function readJson(path, what) {
     return JSON.parse(readFileSync(path, 'utf8'));
   } catch (e) {
     throw new CoachError(`${what} ${path} is not readable JSON: ${e.message}`);
+  }
+}
+
+// The server's sha256 is of JSON.stringify(result): no whitespace, keys in
+// stored order. Parsing the saved copy and stringifying it again gives the
+// same text whatever spacing the copy was written with.
+export function sha256Of(value) {
+  return createHash('sha256').update(JSON.stringify(value)).digest('hex');
+}
+
+// Whether a file of the data folder is in its last commit. 'none' outside a
+// git repository (or without git): the file on disk is all there is.
+function gitState(dir, file) {
+  const git = (args) => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  try {
+    if (git(['rev-parse', '--is-inside-work-tree']).trim() !== 'true') return 'none';
+  } catch {
+    return 'none';
+  }
+  try {
+    return git(['ls-tree', '--name-only', 'HEAD', '--', file]).trim() ? 'committed' : 'uncommitted';
+  } catch {
+    return 'uncommitted'; // no commit yet
   }
 }
 
@@ -82,8 +108,17 @@ function nextFreeSession(files, date) {
   }
 }
 
-export function watchImport(dir, config, id, resultPath) {
+export function watchImport(dir, config, id, resultPath, { sha256 } = {}) {
   const result = readJson(resultPath, 'result');
+  // The copy went through the model's context; one changed character and it
+  // is not what the watch sent (C-22a). Pull it again rather than log it.
+  if (sha256 !== undefined && sha256Of(result) !== String(sha256).trim().toLowerCase()) {
+    return {
+      action: 'mismatch',
+      id: typeof result?.id === 'string' ? result.id : null,
+      errors: ['the saved copy is not the server\'s result (sha256 differs); delete it and pull this result again'],
+    };
+  }
   const errors = resultErrors(result);
   if (errors.length) return { action: 'invalid', errors };
 
@@ -92,8 +127,18 @@ export function watchImport(dir, config, id, resultPath) {
   const rel = (file) => `athletes/${id}/log/${file}`;
   const copy = `athletes/${id}/watch/results/${result.trainedOn}_${result.id}.json`;
 
-  // Imported before and committed, but the ack never reached the server.
+  // Imported before and committed, but the ack never reached the server
+  // (C-26a). A copy that is on disk but not committed is a run that stopped
+  // half-way: its files must be put back before the result is imported again.
   if (existsSync(join(dir, copy))) {
+    if (gitState(dir, copy) === 'uncommitted') {
+      return {
+        action: 'uncommitted',
+        id: result.id,
+        copy,
+        errors: [`${copy} exists but is not committed: an earlier import stopped before its commit`],
+      };
+    }
     return { action: 'ack-only', id: result.id, copy };
   }
 
