@@ -147,16 +147,16 @@ and goes into the report (3.4).
 
 Make an empty scratch folder outside the data folder:
 `node -e "console.log(require('fs').mkdtempSync(require('path').join(require('os').tmpdir(),'gw-')))"`.
-Then `gw results pull --new --out <scratch>`. It prints one file name per
-result, oldest session first: handle them in that order, one at a time to
-the end — a second session on the same day depends on the first being
-written already. No files — report that there was nothing new, and stop.
+Then `gw results pull --new --out <scratch>`. It prints the full path of
+one file per result (`<scratch>/<trainedOn>_<id>.json`), oldest session
+first: handle them in that order, one at a time to the end — a second
+session on the same day depends on the first being written already. No files — report that there was nothing new, and stop.
 
 ### 3.2 Decide
 
 For each file run:
 ```
-node "${CLAUDE_PLUGIN_ROOT}/scripts/stats.mjs" watch import <scratch>/<file> --athlete <id>
+node "${CLAUDE_PLUGIN_ROOT}/scripts/stats.mjs" watch import <path printed by gw> --athlete <id>
 ```
 The script decides; never second-guess it:
 
