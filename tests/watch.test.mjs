@@ -6,12 +6,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, copyFileSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadConfig, loadAthlete, compareLogFiles } from '../scripts/lib/data.mjs';
 import { parseLogFile } from '../scripts/lib/parse-log.mjs';
-import { watchImport, watchCheckPlan, toLogLine } from '../scripts/lib/watch.mjs';
+import { watchImport, watchCheckPlan, toLogLine, sha256Of } from '../scripts/lib/watch.mjs';
 
 const CLI = fileURLToPath(new URL('../scripts/stats.mjs', import.meta.url));
 const EXERCISES = fileURLToPath(new URL('../templates/en/exercises.md', import.meta.url));
@@ -160,8 +161,49 @@ test('the CLI exits 1 on a result it will not write', () => {
   const path = result(dir);
   let code = 0;
   let out = '';
-  try { execFileSync('node', [CLI, 'watch', 'import', path, '--dir', dir], { encoding: 'utf8' }); } catch (e) { code = e.status; out = e.stdout; }
+  const sha = sha256Of(JSON.parse(readFileSync(path, 'utf8')));
+  try { execFileSync('node', [CLI, 'watch', 'import', path, '--dir', dir, '--sha256', sha], { encoding: 'utf8' }); } catch (e) { code = e.status; out = e.stdout; }
   assert.equal(code, 1);
   assert.equal(JSON.parse(out).action, 'conflict');
   assert.ok(readFileSync(join(dir, 'athletes', 'rin', 'log', '2026-12-14.md'), 'utf8').includes('60x8x3'));
+});
+
+test('the copy must match the server\'s sha256, whatever its spacing (C-22a)', () => {
+  const dir = folder();
+  const path = result(dir);
+  const r = JSON.parse(readFileSync(path, 'utf8'));
+  const server = createHash('sha256').update(JSON.stringify(r)).digest('hex');
+  assert.equal(sha256Of(r), server);
+  writeFileSync(path, JSON.stringify(r, null, 2)); // pretty-printed copy: same values
+  assert.equal(watchImport(dir, loadConfig(dir), 'rin', path, { sha256: server.toUpperCase() }).action, 'write');
+  writeFileSync(path, JSON.stringify({ ...r, logLines: ['- Bench Press: 60x8 @7.5, 60x8x2 @9'] }));
+  const bad = watchImport(dir, loadConfig(dir), 'rin', path, { sha256: server });
+  assert.equal(bad.action, 'mismatch');
+  assert.equal(bad.id, r.id);
+});
+
+test('in a git folder, ack only when the copy is committed; an uncommitted copy is a run to redo (C-26a)', () => {
+  const dir = folder({}, ['2026-12-14_2026-12-14-mj3k2a-7f.json']);
+  const git = (...args) => execFileSync('git', ['-C', dir, ...args], { stdio: 'ignore' });
+  git('init', '-q');
+  assert.equal(imp(dir).action, 'uncommitted');
+  git('add', '-A');
+  assert.equal(imp(dir).action, 'uncommitted'); // staged is not committed
+  git('-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qm', 'x');
+  assert.equal(imp(dir).action, 'ack-only');
+});
+
+test('the CLI needs --sha256 and exits 1 on a mismatch', () => {
+  const dir = folder();
+  const path = result(dir);
+  let code = 0;
+  let err = '';
+  try { execFileSync('node', [CLI, 'watch', 'import', path, '--dir', dir], { encoding: 'utf8', stdio: 'pipe' }); } catch (e) { code = e.status; err = e.stderr; }
+  assert.notEqual(code, 0);
+  assert.match(err, /--sha256/);
+  code = 0;
+  let out = '';
+  try { execFileSync('node', [CLI, 'watch', 'import', path, '--dir', dir, '--sha256', '0'.repeat(64)], { encoding: 'utf8' }); } catch (e) { code = e.status; out = e.stdout; }
+  assert.equal(code, 1);
+  assert.equal(JSON.parse(out).action, 'mismatch');
 });

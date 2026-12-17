@@ -9,11 +9,15 @@ follow [semantic versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - gym-watch: `/coach:watch push` turns a written plan into the watch's
-  plan JSON and sends it with `gw`; `/coach:plan` offers it once the plan
-  is shown. `/coach:watch sync` logs each session the watch posted and
-  acknowledges it, unattended on a schedule. `stats.mjs watch import`
-  picks the log file by rule and `stats.mjs watch check` checks a plan
+  plan JSON and sends it with the gym-watch MCP tool `plan_push`;
+  `/coach:plan` offers it once the plan is shown. `/coach:watch sync` logs each session the watch posted and
+  acknowledges it, unattended on a schedule, through `results_pull` and
+  `results_ack`. `stats.mjs watch import --sha256` checks the saved copy
+  against the server's hash, picks the log file by rule and acks only a
+  committed copy; and `stats.mjs watch check` checks a plan
   JSON against `exercises.md`.
+- `.mcp.json` declares the gym-watch MCP server, configured by
+  `GYM_WATCH_URL` and `GYM_WATCH_ADMIN_KEY` where Claude Code runs.
 - A second session on the same day is `YYYY-MM-DD-2.md` (`-3.md`…), with the
   same `date`: history, records, reports and `validate` all read it.
 - The profile template asks for a year of birth and height when the

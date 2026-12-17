@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "gym-watch": {
+      "type": "http",
+      "url": "${GYM_WATCH_URL}/v1/mcp",
+      "headers": { "X-Api-Auth": "${GYM_WATCH_ADMIN_KEY}" }
+    }
+  }
+}
