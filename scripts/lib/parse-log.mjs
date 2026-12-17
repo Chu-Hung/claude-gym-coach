@@ -90,7 +90,9 @@ export function parseLogFile(text, basename) {
     if (!meta[key]) errors.push(`missing required frontmatter key "${key}"`);
   }
 
-  const expectedDate = basename.replace(/\.md$/i, '');
+  // YYYY-MM-DD-2.md is the day's second session: its date is the same day.
+  const numbered = /^(\d{4}-\d{2}-\d{2})-\d+\.md$/i.exec(basename);
+  const expectedDate = numbered ? numbered[1] : basename.replace(/\.md$/i, '');
   if (meta.date && !DATE_RE.test(meta.date)) {
     errors.push(`date "${meta.date}" is not YYYY-MM-DD`);
   } else if (meta.date && meta.date !== expectedDate) {

@@ -8,6 +8,17 @@ follow [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- gym-watch: `/coach:watch push` turns a written plan into the watch's
+  plan JSON and sends it with `gw`; `/coach:plan` offers it once the plan
+  is shown. `/coach:watch sync` logs each session the watch posted and
+  acknowledges it, unattended on a schedule. `stats.mjs watch import`
+  picks the log file by rule and `stats.mjs watch check` checks a plan
+  JSON against `exercises.md`.
+- A second session on the same day is `YYYY-MM-DD-2.md` (`-3.md`…), with the
+  same `date`: history, records, reports and `validate` all read it.
+- The profile template asks for a year of birth and height when the
+  athlete uses gym-watch.
+
 - Both READMEs open on a demo GIF in their own language: setting up with
   the coach, importing an old notebook, a session planned from it with the
   plates for each side, and a workout reported from a phone and logged.

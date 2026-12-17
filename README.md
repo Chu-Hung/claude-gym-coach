@@ -161,6 +161,7 @@ To update or remove the plugin, use `/plugin` inside Claude Code.
 | `/coach:import` | Turns a paper notebook — text or photos — into log files | "import my old notebook" |
 | `/coach:exercise` | Teaches the coach an exercise or another name for one | "I call it the Meadows row" |
 | `/coach:gym` | Updates your equipment and checks the programme against it | "we got dumbbells up to 40" |
+| `/coach:watch` | gym-watch: sends a plan to the watch, logs the watch's sessions | "send it to my watch", "sync the watch" |
 
 You rarely need the slash form: ask in plain words and the matching
 command runs. Every command takes an athlete's name when two people share
@@ -260,6 +261,7 @@ editable by hand, easy to back up and to version:
       program.md         # the current block, with a changelog
       phases.md          # cut / bulk / maintain, with target rates
       log/2026-09-23.md  # one file per training day
+      log/2026-09-23-2.md  # a second session the same day, if any
       reviews/2026-W39.md
     vera/
       …                  # a second athlete, fully separate
@@ -317,6 +319,26 @@ folder, and only what Claude Code itself does as part of a session leaves
 it. Keeping the folder in a *private* git repository gives you history
 and a backup — `/coach:init` offers to start one locally and never adds a
 remote.
+
+## gym-watch
+
+[gym-watch](https://github.com/Chu-Hung/gym-watch) runs the planned
+session on a Huawei watch — sets, reps, RPE, rest timer, heart rate,
+a calorie estimate — and posts what was done to a small server of its own.
+`/coach:watch` is the coach's side, through that server's `gw` client:
+
+- `/coach:plan` asks, once the plan is shown, whether to send it to the
+  watch; `/coach:watch push` writes `athletes/<id>/watch/plans/<date>.json`
+  from the plan and pushes it.
+- `/coach:watch sync` turns each session the watch posted into a log file,
+  checked like a dictated one, then acknowledges it. Run it on a schedule
+  (for example 23:30, and 09:30 the next morning to catch a missed run).
+  The log file is picked by rule in `stats.mjs watch import`: a log
+  written by hand is never overwritten, and a second session on the same
+  day goes into `YYYY-MM-DD-2.md`.
+
+It is off until an athlete's entry in `.coach.json` has `"gym_watch": true`
+and `gw` is installed and configured (`GW_API`, `GW_ADMIN_KEY`).
 
 ## How it works
 
